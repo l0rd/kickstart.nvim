@@ -124,6 +124,28 @@ do
   --  See `:help 'clipboard'`
   vim.schedule(function() vim.o.clipboard = 'unnamedplus' end)
 
+  -- Over SSH, yank to the clipboard of the local machine using OSC 52 escape sequences.
+  --  Neovim doesn't do it on its own when 'clipboard' is set. See `:help clipboard-osc52`
+  --  Pasting reuses the last yank, because most terminals block or prompt on clipboard reads:
+  --  use the terminal's paste shortcut to insert text copied on the local machine.
+  if vim.env.SSH_CONNECTION or vim.env.SSH_TTY then
+    local osc52 = require 'vim.ui.clipboard.osc52'
+    local last_yank
+    local function copy(reg)
+      local send = osc52.copy(reg)
+      return function(lines, regtype)
+        last_yank = { lines, regtype }
+        send(lines)
+      end
+    end
+    local function paste() return last_yank or { vim.fn.getreg('"', 1, true), vim.fn.getregtype '"' } end
+    vim.g.clipboard = {
+      name = 'OSC 52 (copy only)',
+      copy = { ['+'] = copy '+', ['*'] = copy '*' },
+      paste = { ['+'] = paste, ['*'] = paste },
+    }
+  end
+
   -- Enable break indent
   vim.o.breakindent = true
 
@@ -245,11 +267,11 @@ do
 
   -- Highlight when yanking (copying) text
   --  Try it with `yap` in normal mode
-  --  See `:help vim.hl.on_yank()`
+  --  See `:help vim.hl.hl_op()`. It replaces `on_yank()`, deprecated in Neovim 0.13
   vim.api.nvim_create_autocmd('TextYankPost', {
     desc = 'Highlight when yanking (copying) text',
     group = vim.api.nvim_create_augroup('kickstart-highlight-yank', { clear = true }),
-    callback = function() vim.hl.on_yank() end,
+    callback = function() (vim.hl.hl_op or vim.hl.on_yank)() end,
   })
 end
 
