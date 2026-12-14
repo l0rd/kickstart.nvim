@@ -869,6 +869,9 @@ do
         },
       },
     },
+
+    -- bashls
+    bashls = {},
   }
 
   vim.pack.add {
